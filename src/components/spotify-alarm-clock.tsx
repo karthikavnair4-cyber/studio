@@ -146,7 +146,7 @@ export default function SpotifyAlarmClock() {
           <div className="flex justify-center items-center gap-2 mb-2">
             <Music className="w-8 h-8 text-primary" />
             <CardTitle className="text-3xl font-bold text-primary tracking-tight font-headline">
-              SpotOn Alarm
+              KARTHI'S ALARM
             </CardTitle>
           </div>
           <CardDescription>
@@ -156,19 +156,27 @@ export default function SpotifyAlarmClock() {
         <CardContent>
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-              <FormField
-                control={form.control}
-                name="time"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Alarm Time</FormLabel>
-                    <FormControl>
-                      <Input type="time" className="text-lg" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+              <div className="grid grid-cols-2 gap-4">
+                <FormField
+                  control={form.control}
+                  name="time"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Alarm Time</FormLabel>
+                      <FormControl>
+                        <Input type="time" className="h-12 text-lg" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <div className="flex items-end pb-1">
+                    <Button type="submit" className="w-full h-12">
+                      <AlarmClock className="mr-2 h-4 w-4" />
+                      Add Alarm
+                    </Button>
+                </div>
+              </div>
               <FormField
                 control={form.control}
                 name="url"
@@ -190,10 +198,6 @@ export default function SpotifyAlarmClock() {
                     <Sparkles className="mr-2 h-4 w-4" />
                   )}
                   Suggest a Playlist
-                </Button>
-                <Button type="submit" className="w-full">
-                  <AlarmClock className="mr-2 h-4 w-4" />
-                  Add Alarm
                 </Button>
               </div>
             </form>

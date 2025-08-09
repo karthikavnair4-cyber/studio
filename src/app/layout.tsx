@@ -3,7 +3,7 @@ import './globals.css';
 import { Toaster } from "@/components/ui/toaster"
 
 export const metadata: Metadata = {
-  title: 'SpotOn Alarm',
+  title: "KARTHI'S ALARM",
   description: 'An alarm clock that wakes you up with Spotify.',
 };
 
