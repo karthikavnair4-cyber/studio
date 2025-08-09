@@ -44,6 +44,7 @@ import {
   DialogFooter,
   DialogClose
 } from "@/components/ui/dialog";
+import { TimePicker } from "@/components/time-picker";
 
 
 const alarmFormSchema = z.object({
@@ -64,7 +65,7 @@ export default function SpotifyAlarmClock() {
   const form = useForm<z.infer<typeof alarmFormSchema>>({
     resolver: zodResolver(alarmFormSchema),
     defaultValues: {
-      time: "",
+      time: "08:00",
       url: "",
     },
   });
@@ -183,27 +184,23 @@ export default function SpotifyAlarmClock() {
         <CardContent>
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-              <div className="grid grid-cols-2 gap-4">
-                <FormField
+              <FormField
                   control={form.control}
                   name="time"
                   render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Alarm Time</FormLabel>
+                    <FormItem className="flex flex-col items-center">
+                      <FormLabel className="text-center">Alarm Time</FormLabel>
                       <FormControl>
-                        <Input type="time" className="h-12 text-lg" {...field} />
+                        <TimePicker 
+                          value={field.value} 
+                          onChange={field.onChange} 
+                        />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
                   )}
                 />
-                <div className="flex items-end pb-1">
-                    <Button type="submit" className="w-full h-12">
-                      <AlarmClock className="mr-2 h-4 w-4" />
-                      Add Alarm
-                    </Button>
-                </div>
-              </div>
+              
               <FormField
                 control={form.control}
                 name="url"
@@ -218,7 +215,11 @@ export default function SpotifyAlarmClock() {
                 )}
               />
               <div className="flex flex-col sm:flex-row gap-2 pt-2">
-                <Button type="button" variant="outline" onClick={handleSuggestPlaylist} disabled={isSuggestionLoading} className="w-full">
+                <Button type="submit" className="w-full h-12">
+                  <AlarmClock className="mr-2 h-4 w-4" />
+                  Add Alarm
+                </Button>
+                <Button type="button" variant="outline" onClick={handleSuggestPlaylist} disabled={isSuggestionLoading} className="w-full h-12">
                   {isSuggestionLoading ? (
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                   ) : (
