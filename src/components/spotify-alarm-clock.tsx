@@ -48,8 +48,11 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 
 
 const alarmFormSchema = z.object({
-  time: z.string().regex(/^(0[1-9]|1[0-2]):([0-5][0-9])$/, {
-    message: "Please enter a valid time in HH:MM format (e.g., 08:30).",
+  hour: z.string().regex(/^(0?[1-9]|1[0-2])$/, {
+    message: "Hour must be between 1 and 12.",
+  }),
+  minute: z.string().regex(/^[0-5][0-9]$/, {
+    message: "Minute must be between 00 and 59.",
   }),
   period: z.enum(["AM", "PM"], { required_error: "Please select AM or PM."}),
   url: z.string().url({ message: "Please enter a valid Spotify URL." }).includes("spotify.com", { message: "URL must be from open.spotify.com" }),
@@ -75,7 +78,8 @@ export default function SpotifyAlarmClock() {
   const form = useForm<z.infer<typeof alarmFormSchema>>({
     resolver: zodResolver(alarmFormSchema),
     defaultValues: {
-      time: "08:00",
+      hour: "08",
+      minute: "00",
       period: "AM",
       url: "",
     },
@@ -125,8 +129,8 @@ export default function SpotifyAlarmClock() {
   }
 
   function onSubmit(data: z.infer<typeof alarmFormSchema>) {
-    const [hourStr, minuteStr] = data.time.split(":");
-    let hour = parseInt(hourStr, 10);
+    let hour = parseInt(data.hour, 10);
+    const minute = data.minute;
 
     if (data.period === "PM" && hour !== 12) {
       hour += 12;
@@ -134,12 +138,12 @@ export default function SpotifyAlarmClock() {
       hour = 0;
     }
 
-    const time24 = `${String(hour).padStart(2, '0')}:${minuteStr}`;
+    const time24 = `${String(hour).padStart(2, '0')}:${minute}`;
 
     const newAlarm: Alarm = { 
       id: new Date().toISOString(),
       time: time24,
-      displayTime: `${data.time} ${data.period}`,
+      displayTime: `${String(data.hour).padStart(2, '0')}:${minute} ${data.period}`,
       url: data.url,
     };
     
@@ -150,7 +154,7 @@ export default function SpotifyAlarmClock() {
       title: "Alarm Set!",
       description: `Your alarm for ${newAlarm.displayTime} is ready.`,
     });
-    form.reset({time: "08:00", period: "AM", url: ""});
+    form.reset({hour: "08", minute: "00", period: "AM", url: ""});
   }
 
   const removeAlarm = (alarmId: string) => {
@@ -230,12 +234,26 @@ export default function SpotifyAlarmClock() {
               <div className="flex items-end gap-2">
                  <FormField
                     control={form.control}
-                    name="time"
+                    name="hour"
                     render={({ field }) => (
                       <FormItem className="flex-grow">
-                        <FormLabel>Alarm Time</FormLabel>
+                        <FormLabel>Hour</FormLabel>
                         <FormControl>
-                          <Input placeholder="HH:MM" {...field} className="text-center font-mono text-lg h-12" />
+                          <Input placeholder="HH" {...field} className="text-center font-mono text-lg h-12" />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <span className="font-mono text-lg pb-3">:</span>
+                   <FormField
+                    control={form.control}
+                    name="minute"
+                    render={({ field }) => (
+                      <FormItem className="flex-grow">
+                        <FormLabel>Minute</FormLabel>
+                        <FormControl>
+                          <Input placeholder="MM" {...field} className="text-center font-mono text-lg h-12" />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
