@@ -207,7 +207,8 @@ export default function SpotifyAlarmClock() {
     try {
       const spotifyUrl = new URL(url);
       const pathname = spotifyUrl.pathname;
-      return `https://open.spotify.com/embed${pathname}?utm_source=generator&theme=0`;
+      // Added &autoplay=1 to the URL
+      return `https://open.spotify.com/embed${pathname}?utm_source=generator&theme=0&autoplay=1`;
     } catch (e) {
       return "";
     }
