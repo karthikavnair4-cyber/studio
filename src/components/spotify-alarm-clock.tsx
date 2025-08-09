@@ -67,6 +67,8 @@ export default function SpotifyAlarmClock() {
   const [suggestion, setSuggestion] = useState<string | null>(null);
   const [isSuggestionLoading, setSuggestionLoading] = useState(false);
   const [isSuggestionDialogOpen, setSuggestionDialogOpen] = useState(false);
+  const [ringingAlarm, setRingingAlarm] = useState<Alarm | null>(null);
+  const [isAlarmRingingDialogOpen, setAlarmRingingDialogOpen] = useState(false);
   const { toast } = useToast();
   const serviceWorkerRef = useRef<ServiceWorkerRegistration | null>(null);
 
@@ -101,10 +103,8 @@ export default function SpotifyAlarmClock() {
         navigator.serviceWorker.addEventListener('message', event => {
           const { type, payload } = event.data;
           if (type === 'ALARM_TRIGGERED') {
-             toast({
-              title: "Alarm Ringing!",
-              description: `Playing your song for the ${payload.alarm.displayTime} alarm.`,
-            });
+            setRingingAlarm(payload.alarm);
+            setAlarmRingingDialogOpen(true);
             setAlarms(currentAlarms => currentAlarms.filter(a => a.id !== payload.alarm.id));
           }
           if (type === 'ALL_ALARMS') {
@@ -191,6 +191,21 @@ export default function SpotifyAlarmClock() {
       });
       form.setValue("url", suggestion);
       setSuggestionDialogOpen(false);
+    }
+  };
+  
+  const stopAlarm = () => {
+    setRingingAlarm(null);
+    setAlarmRingingDialogOpen(false);
+  };
+  
+  const getSpotifyEmbedUrl = (url: string) => {
+    try {
+      const spotifyUrl = new URL(url);
+      const pathname = spotifyUrl.pathname;
+      return `https://open.spotify.com/embed${pathname}?utm_source=generator&theme=0`;
+    } catch (e) {
+      return "";
     }
   };
 
@@ -336,6 +351,34 @@ export default function SpotifyAlarmClock() {
             <Button onClick={copySuggestionToClipboard}>
               <Copy className="mr-2 h-4 w-4" />
               Copy and Use
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      
+      <Dialog open={isAlarmRingingDialogOpen} onOpenChange={setAlarmRingingDialogOpen}>
+        <DialogContent onInteractOutside={(e) => e.preventDefault()}>
+          <DialogHeader>
+            <DialogTitle>Alarm for {ringingAlarm?.displayTime}</DialogTitle>
+             <DialogDescription>
+              Time to wake up!
+            </DialogDescription>
+          </DialogHeader>
+          {ringingAlarm && (
+             <div className="my-4">
+              <iframe
+                src={getSpotifyEmbedUrl(ringingAlarm.url)}
+                width="100%"
+                height="352"
+                allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+                loading="lazy"
+                className="rounded-xl"
+              ></iframe>
+            </div>
+          )}
+          <DialogFooter>
+            <Button onClick={stopAlarm} className="w-full" size="lg">
+              Stop Alarm
             </Button>
           </DialogFooter>
         </DialogContent>
