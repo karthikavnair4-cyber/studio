@@ -44,15 +44,23 @@ import {
   DialogFooter,
   DialogClose
 } from "@/components/ui/dialog";
-import { TimePicker } from "@/components/time-picker";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 
 
 const alarmFormSchema = z.object({
-  time: z.string().nonempty({ message: "Please set a time for the alarm." }),
+  time: z.string().regex(/^(0[1-9]|1[0-2]):([0-5][0-9])$/, {
+    message: "Please enter a valid time in HH:MM format (e.g., 08:30).",
+  }),
+  period: z.enum(["AM", "PM"], { required_error: "Please select AM or PM."}),
   url: z.string().url({ message: "Please enter a valid Spotify URL." }).includes("spotify.com", { message: "URL must be from open.spotify.com" }),
 });
 
-type Alarm = z.infer<typeof alarmFormSchema> & { id: string };
+type Alarm = {
+  id: string;
+  time: string; // Stored in 24-hour format
+  displayTime: string; // Stored in 12-hour format with AM/PM
+  url: string;
+}
 
 export default function SpotifyAlarmClock() {
   const [alarms, setAlarms] = useState<Alarm[]>([]);
@@ -66,6 +74,7 @@ export default function SpotifyAlarmClock() {
     resolver: zodResolver(alarmFormSchema),
     defaultValues: {
       time: "08:00",
+      period: "AM",
       url: "",
     },
   });
@@ -78,7 +87,6 @@ export default function SpotifyAlarmClock() {
           serviceWorkerRef.current = registration;
           console.log('Service Worker registered successfully');
           
-          // Request initial alarms from service worker
           registration.active?.postMessage({ type: 'GET_ALARMS' });
 
         } catch (error) {
@@ -95,7 +103,7 @@ export default function SpotifyAlarmClock() {
           if (type === 'ALARM_TRIGGERED') {
              toast({
               title: "Alarm Ringing!",
-              description: `Playing your song for the ${payload.alarm.time} alarm.`,
+              description: `Playing your song for the ${payload.alarm.displayTime} alarm.`,
             });
             setAlarms(currentAlarms => currentAlarms.filter(a => a.id !== payload.alarm.id));
           }
@@ -117,23 +125,43 @@ export default function SpotifyAlarmClock() {
   }
 
   function onSubmit(data: z.infer<typeof alarmFormSchema>) {
-    const newAlarm = { ...data, id: new Date().toISOString() };
+    const [hourStr, minuteStr] = data.time.split(":");
+    let hour = parseInt(hourStr, 10);
+
+    if (data.period === "PM" && hour !== 12) {
+      hour += 12;
+    } else if (data.period === "AM" && hour === 12) {
+      hour = 0;
+    }
+
+    const time24 = `${String(hour).padStart(2, '0')}:${minuteStr}`;
+
+    const newAlarm: Alarm = { 
+      id: new Date().toISOString(),
+      time: time24,
+      displayTime: `${data.time} ${data.period}`,
+      url: data.url,
+    };
+    
     const newAlarms = [...alarms, newAlarm].sort((a,b) => a.time.localeCompare(b.time));
     setAlarms(newAlarms);
     sendToServiceWorker({ type: 'SET_ALARM', payload: { alarm: newAlarm } });
     toast({
       title: "Alarm Set!",
-      description: `Your alarm for ${data.time} is ready.`,
+      description: `Your alarm for ${newAlarm.displayTime} is ready.`,
     });
-    form.reset();
+    form.reset({time: "08:00", period: "AM", url: ""});
   }
 
   const removeAlarm = (alarmId: string) => {
+    const alarmToRemove = alarms.find(a => a.id === alarmId);
+    if (!alarmToRemove) return;
+    
     setAlarms(alarms.filter((a) => a.id !== alarmId));
     sendToServiceWorker({ type: 'REMOVE_ALARM', payload: { id: alarmId } });
      toast({
       title: "Alarm Removed",
-      description: `The alarm has been removed.`,
+      description: `The alarm for ${alarmToRemove.displayTime} has been removed.`,
     });
   }
   
@@ -184,23 +212,45 @@ export default function SpotifyAlarmClock() {
         <CardContent>
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-              <FormField
-                  control={form.control}
-                  name="time"
-                  render={({ field }) => (
-                    <FormItem className="flex flex-col items-center">
-                      <FormLabel className="text-center">Alarm Time</FormLabel>
-                      <FormControl>
-                        <TimePicker 
-                          value={field.value} 
-                          onChange={field.onChange} 
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              
+              <div className="flex items-end gap-2">
+                 <FormField
+                    control={form.control}
+                    name="time"
+                    render={({ field }) => (
+                      <FormItem className="flex-grow">
+                        <FormLabel>Alarm Time</FormLabel>
+                        <FormControl>
+                          <Input placeholder="HH:MM" {...field} className="text-center font-mono text-lg h-12" />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="period"
+                    render={({ field }) => (
+                      <FormItem>
+                         <FormControl>
+                          <RadioGroup
+                            onValueChange={field.onChange}
+                            defaultValue={field.value}
+                            className="flex gap-1"
+                          >
+                            <FormItem className="flex items-center space-x-2 space-y-0">
+                                <Button type="button" variant={field.value === 'AM' ? 'default': 'outline'} size="sm" onClick={() => field.onChange('AM')} className="h-12 w-16">AM</Button>
+                            </FormItem>
+                             <FormItem className="flex items-center space-x-2 space-y-0">
+                                <Button type="button" variant={field.value === 'PM' ? 'default': 'outline'} size="sm" onClick={() => field.onChange('PM')} className="h-12 w-16">PM</Button>
+                            </FormItem>
+                          </RadioGroup>
+                        </FormControl>
+                        <FormMessage className="absolute"/>
+                      </FormItem>
+                    )}
+                  />
+              </div>
+
               <FormField
                 control={form.control}
                 name="url"
@@ -241,7 +291,7 @@ export default function SpotifyAlarmClock() {
                     <div className="flex items-center gap-4 min-w-0">
                       <AlarmClock className="w-5 h-5 text-primary shrink-0" />
                       <div className="flex flex-col min-w-0">
-                        <span className="font-mono font-bold text-lg">{alarm.time}</span>
+                        <span className="font-mono font-bold text-lg">{alarm.displayTime}</span>
                         <a href={alarm.url} target="_blank" rel="noopener noreferrer" className="text-xs text-muted-foreground truncate hover:underline">
                           {alarm.url}
                         </a>

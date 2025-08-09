@@ -1,98 +1,97 @@
-let intervalId = null;
-const DB_NAME = 'alarmDB';
-const STORE_NAME = 'alarms';
+let alarms = [];
 
-const openDB = () => {
-  return new Promise((resolve, reject) => {
-    const request = indexedDB.open(DB_NAME, 1);
-    request.onupgradeneeded = event => {
-      const db = event.target.result;
-      if (!db.objectStoreNames.contains(STORE_NAME)) {
-        db.createObjectStore(STORE_NAME, { keyPath: 'id' });
-      }
-    };
-    request.onsuccess = event => resolve(event.target.result);
-    request.onerror = event => reject(event.target.error);
-  });
-};
+// Helper function to convert 24-hour time string to a Date object for today or tomorrow
+function getNextAlarmTime(timeStr) {
+  const [hours, minutes] = timeStr.split(':').map(Number);
+  const now = new Date();
+  let alarmTime = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hours, minutes, 0, 0);
 
-const getAlarms = async () => {
-  const db = await openDB();
-  return new Promise((resolve, reject) => {
-    const transaction = db.transaction(STORE_NAME, 'readonly');
-    const store = transaction.objectStore(STORE_NAME);
-    const request = store.getAll();
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
-};
-
-const setAlarm = async (alarm) => {
-  const db = await openDB();
-  return new Promise((resolve, reject) => {
-    const transaction = db.transaction(STORE_NAME, 'readwrite');
-    const store = transaction.objectStore(STORE_NAME);
-    const request = store.put(alarm);
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
-};
-
-const removeAlarm = async (id) => {
-  const db = await openDB();
-  return new Promise((resolve, reject) => {
-    const transaction = db.transaction(STORE_NAME, 'readwrite');
-    const store = transaction.objectStore(STORE_NAME);
-    const request = store.delete(id);
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
-};
-
-
-const checkAlarms = async () => {
-    const alarms = await getAlarms();
-    const now = new Date();
-    const currentTime = now.toTimeString().slice(0, 5); // HH:MM
-
-    for (const alarm of alarms) {
-        if (alarm.time === currentTime) {
-            await triggerAlarm(alarm);
-            await removeAlarm(alarm.id);
-        }
-    }
+  if (alarmTime <= now) {
+    // If the time is in the past for today, schedule it for tomorrow
+    alarmTime.setDate(alarmTime.getDate() + 1);
+  }
+  
+  return alarmTime;
 }
 
-const triggerAlarm = async (alarm) => {
-    await self.clients.openWindow(alarm.url);
-    const clients = await self.clients.matchAll({ type: 'window' });
-    clients.forEach(client => {
-        client.postMessage({
-            type: 'ALARM_TRIGGERED',
-            payload: { alarm }
-        });
-    });
-};
+self.addEventListener('message', (event) => {
+  const { type, payload } = event.data;
 
-self.addEventListener('install', event => {
+  if (type === 'SET_ALARM') {
+    const newAlarm = payload.alarm;
+    // Remove any existing alarm with the same ID to prevent duplicates
+    alarms = alarms.filter(a => a.id !== newAlarm.id);
+    alarms.push(newAlarm);
+    // Sort alarms to check the next one soonest
+    alarms.sort((a,b) => a.time.localeCompare(b.time));
+    console.log('Alarm set:', newAlarm);
+  }
+  
+  if (type === 'REMOVE_ALARM') {
+    alarms = alarms.filter(a => a.id !== payload.id);
+    console.log('Alarm removed:', payload.id);
+  }
+
+  if (type === 'GET_ALARMS') {
+    self.clients.matchAll().then(clients => {
+      clients.forEach(client => {
+        client.postMessage({ type: 'ALL_ALARMS', payload: { alarms } });
+      });
+    });
+  }
+});
+
+function checkAlarms() {
+  const now = new Date();
+  const currentTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  
+  const triggeredAlarms = alarms.filter(alarm => {
+    const [alarmHours, alarmMinutes] = alarm.time.split(':').map(Number);
+    return alarmHours === now.getHours() && alarmMinutes === now.getMinutes();
+  });
+
+  triggeredAlarms.forEach(alarm => {
+    console.log("ALARM TRIGGERED:", alarm);
+    self.registration.showNotification("KARTHI'S ALARM", {
+      body: `It's ${alarm.displayTime}! Time to wake up!`,
+      icon: '/icon.png', // Make sure you have an icon file
+      data: {
+        url: alarm.url
+      }
+    });
+    
+    // Notify client pages
+    self.clients.matchAll().then(clients => {
+      clients.forEach(client => {
+        client.postMessage({ type: 'ALARM_TRIGGERED', payload: { alarm } });
+      });
+    });
+
+    // Remove the alarm after it has been triggered
+    alarms = alarms.filter(a => a.id !== alarm.id);
+  });
+}
+
+// Check alarms every 20 seconds
+setInterval(checkAlarms, 20000);
+
+self.addEventListener('notificationclick', function(event) {
+  event.notification.close();
+  
+  const urlToOpen = event.notification.data.url;
+  if (urlToOpen) {
+    event.waitUntil(
+      clients.openWindow(urlToOpen)
+    );
+  }
+});
+
+self.addEventListener('install', (event) => {
+  console.log('Service worker installed');
   self.skipWaiting();
 });
 
-self.addEventListener('activate', event => {
-  self.clients.claim();
-  if (!intervalId) {
-    intervalId = setInterval(checkAlarms, 1000);
-  }
-});
-
-self.addEventListener('message', async (event) => {
-  const { type, payload } = event.data;
-  if (type === 'SET_ALARM') {
-    await setAlarm(payload.alarm);
-  } else if (type === 'REMOVE_ALARM') {
-    await removeAlarm(payload.id);
-  } else if (type === 'GET_ALARMS') {
-    const alarms = await getAlarms();
-     event.source.postMessage({ type: 'ALL_ALARMS', payload: { alarms } });
-  }
+self.addEventListener('activate', (event) => {
+  console.log('Service worker activated');
+  event.waitUntil(self.clients.claim());
 });
