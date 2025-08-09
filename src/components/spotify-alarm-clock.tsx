@@ -59,9 +59,7 @@ export default function SpotifyAlarmClock() {
   const [isSuggestionLoading, setSuggestionLoading] = useState(false);
   const [isSuggestionDialogOpen, setSuggestionDialogOpen] = useState(false);
   const { toast } = useToast();
-
-  const alarmsRef = useRef(alarms);
-  alarmsRef.current = alarms;
+  const serviceWorkerRef = useRef<ServiceWorkerRegistration | null>(null);
 
   const form = useForm<z.infer<typeof alarmFormSchema>>({
     resolver: zodResolver(alarmFormSchema),
@@ -71,42 +69,71 @@ export default function SpotifyAlarmClock() {
     },
   });
 
-  useEffect(() => {
-    const interval = setInterval(() => {
-      const now = new Date();
-      const currentTime = now.toTimeString().slice(0, 5); // HH:MM
+   useEffect(() => {
+    const registerServiceWorker = async () => {
+      if ('serviceWorker' in navigator) {
+        try {
+          const registration = await navigator.serviceWorker.register('/sw.js');
+          serviceWorkerRef.current = registration;
+          console.log('Service Worker registered successfully');
+          
+          // Request initial alarms from service worker
+          registration.active?.postMessage({ type: 'GET_ALARMS' });
 
-      const triggeredAlarms = alarmsRef.current.filter(
-        (alarm) => alarm.time === currentTime
-      );
-
-      if (triggeredAlarms.length > 0) {
-        triggeredAlarms.forEach((alarm) => {
-          window.open(alarm.url, "_blank");
+        } catch (error) {
+          console.error('Service Worker registration failed:', error);
           toast({
-            title: "Alarm Ringing!",
-            description: `Playing your song for the ${alarm.time} alarm.`,
+            variant: "destructive",
+            title: "Offline Mode Unavailable",
+            description: "Could not set up background alarms. Alarms will only work if this page is open.",
           });
-        });
-        
-        const triggeredAlarmIds = new Set(triggeredAlarms.map(a => a.id));
-        setAlarms((currentAlarms) =>
-          currentAlarms.filter((alarm) => !triggeredAlarmIds.has(alarm.id))
-        );
-      }
-    }, 1000);
+        }
 
-    return () => clearInterval(interval);
+        navigator.serviceWorker.addEventListener('message', event => {
+          const { type, payload } = event.data;
+          if (type === 'ALARM_TRIGGERED') {
+             toast({
+              title: "Alarm Ringing!",
+              description: `Playing your song for the ${payload.alarm.time} alarm.`,
+            });
+            setAlarms(currentAlarms => currentAlarms.filter(a => a.id !== payload.alarm.id));
+          }
+          if (type === 'ALL_ALARMS') {
+            setAlarms(payload.alarms);
+          }
+        });
+      }
+    };
+
+    registerServiceWorker();
   }, [toast]);
+  
+
+  const sendToServiceWorker = (message: any) => {
+    if (serviceWorkerRef.current && serviceWorkerRef.current.active) {
+      serviceWorkerRef.current.active.postMessage(message);
+    }
+  }
 
   function onSubmit(data: z.infer<typeof alarmFormSchema>) {
     const newAlarm = { ...data, id: new Date().toISOString() };
-    setAlarms((prev) => [...prev, newAlarm].sort((a,b) => a.time.localeCompare(b.time)));
+    const newAlarms = [...alarms, newAlarm].sort((a,b) => a.time.localeCompare(b.time));
+    setAlarms(newAlarms);
+    sendToServiceWorker({ type: 'SET_ALARM', payload: { alarm: newAlarm } });
     toast({
       title: "Alarm Set!",
       description: `Your alarm for ${data.time} is ready.`,
     });
     form.reset();
+  }
+
+  const removeAlarm = (alarmId: string) => {
+    setAlarms(alarms.filter((a) => a.id !== alarmId));
+    sendToServiceWorker({ type: 'REMOVE_ALARM', payload: { id: alarmId } });
+     toast({
+      title: "Alarm Removed",
+      description: `The alarm has been removed.`,
+    });
   }
   
   const handleSuggestPlaylist = async () => {
@@ -219,7 +246,7 @@ export default function SpotifyAlarmClock() {
                         </a>
                       </div>
                     </div>
-                    <Button variant="ghost" size="icon" onClick={() => setAlarms(alarms.filter((a) => a.id !== alarm.id))}>
+                    <Button variant="ghost" size="icon" onClick={() => removeAlarm(alarm.id)}>
                       <Trash2 className="w-5 h-5" />
                     </Button>
                   </div>
@@ -232,7 +259,7 @@ export default function SpotifyAlarmClock() {
             <AlertTriangle className="h-4 w-4" />
             <AlertTitle>Heads Up!</AlertTitle>
             <AlertDescription>
-              For alarms to work, this page must stay open. Your browser may also block songs from opening automatically. Please disable your pop-up blocker for this site.
+              Your alarms will now work even if this page is closed. Your browser may ask for permission to show notifications. Please allow it.
             </AlertDescription>
           </Alert>
         </CardContent>
