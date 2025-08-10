@@ -74,6 +74,7 @@ export default function SpotifyAlarmClock() {
   const [isAlarmRingingDialogOpen, setAlarmRingingDialogOpen] = useState(false);
   const { toast } = useToast();
   const serviceWorkerRef = useRef<ServiceWorkerRegistration | null>(null);
+  const audioRef = useRef<HTMLIFrameElement>(null);
 
   const form = useForm<z.infer<typeof alarmFormSchema>>({
     resolver: zodResolver(alarmFormSchema),
@@ -121,6 +122,12 @@ export default function SpotifyAlarmClock() {
     registerServiceWorker();
   }, [toast]);
   
+  useEffect(() => {
+    if (isAlarmRingingDialogOpen && audioRef.current) {
+        // Attempt to play, this might be blocked by browser policies but it's worth a try.
+        audioRef.current.contentWindow?.postMessage({ command: 'play' }, '*');
+    }
+  }, [isAlarmRingingDialogOpen]);
 
   const sendToServiceWorker = (message: any) => {
     if (serviceWorkerRef.current && serviceWorkerRef.current.active) {
@@ -207,7 +214,6 @@ export default function SpotifyAlarmClock() {
     try {
       const spotifyUrl = new URL(url);
       const pathname = spotifyUrl.pathname;
-      // Added &autoplay=1 to the URL
       return `https://open.spotify.com/embed${pathname}?utm_source=generator&theme=0&autoplay=1`;
     } catch (e) {
       return "";
@@ -386,6 +392,7 @@ export default function SpotifyAlarmClock() {
           {ringingAlarm && (
              <div className="my-4">
               <iframe
+                ref={audioRef}
                 src={getSpotifyEmbedUrl(ringingAlarm.url)}
                 width="100%"
                 height="352"
