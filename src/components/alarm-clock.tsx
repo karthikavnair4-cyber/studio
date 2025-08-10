@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import {
   Form,
   FormControl,
+  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -39,7 +40,7 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog";
-import { RadioGroup } from "@/components/ui/radio-group";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 
 
 const alarmFormSchema = z.object({
@@ -223,22 +224,29 @@ export default function AlarmClockComponent() {
                     control={form.control}
                     name="period"
                     render={({ field }) => (
-                      <FormItem>
-                         <FormControl>
+                      <FormItem className="space-y-3">
+                        <FormLabel>AM/PM</FormLabel>
+                        <FormControl>
                           <RadioGroup
                             onValueChange={field.onChange}
                             defaultValue={field.value}
-                            className="flex gap-1"
+                            className="flex items-center space-x-2"
                           >
                             <FormItem className="flex items-center space-x-2 space-y-0">
-                                <Button type="button" variant={field.value === 'AM' ? 'default': 'outline'} size="sm" onClick={() => field.onChange('AM')} className="h-12 w-16">AM</Button>
+                              <FormControl>
+                                <RadioGroupItem value="AM" />
+                              </FormControl>
+                              <FormLabel className="font-normal">AM</FormLabel>
                             </FormItem>
-                             <FormItem className="flex items-center space-x-2 space-y-0">
-                                <Button type="button" variant={field.value === 'PM' ? 'default': 'outline'} size="sm" onClick={() => field.onChange('PM')} className="h-12 w-16">PM</Button>
+                            <FormItem className="flex items-center space-x-2 space-y-0">
+                              <FormControl>
+                                <RadioGroupItem value="PM" />
+                              </FormControl>
+                              <FormLabel className="font-normal">PM</FormLabel>
                             </FormItem>
                           </RadioGroup>
                         </FormControl>
-                        <FormMessage className="absolute"/>
+                        <FormMessage />
                       </FormItem>
                     )}
                   />
