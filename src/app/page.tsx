@@ -1,4 +1,4 @@
-import SpotifyAlarmClock from '@/components/spotify-alarm-clock';
+import AlarmClock from '@/components/alarm-clock';
 
 export default function Home() {
   return (
@@ -11,7 +11,7 @@ export default function Home() {
       <div className="absolute top-1/3 right-1/4 text-4xl opacity-50 rotate-[-5deg]">💖</div>
       <div className="absolute bottom-1/4 left-1/3 text-2xl opacity-40 rotate-[10deg]">🌸</div>
       <div className="absolute bottom-1/3 right-1/3 text-5xl opacity-50">🎀</div>
-      <SpotifyAlarmClock />
+      <AlarmClock />
     </main>
   );
 }

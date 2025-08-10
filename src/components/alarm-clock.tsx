@@ -8,9 +8,6 @@ import {
   AlarmClock,
   Music,
   Trash2,
-  Sparkles,
-  Loader2,
-  Copy,
   AlertTriangle,
 } from "lucide-react";
 
@@ -33,7 +30,6 @@ import {
 } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { useToast } from "@/hooks/use-toast";
-import { suggestUpbeatPlaylist } from "@/ai/flows/suggest-upbeat-playlist";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   Dialog,
@@ -42,9 +38,8 @@ import {
   DialogHeader,
   DialogTitle,
   DialogFooter,
-  DialogClose
 } from "@/components/ui/dialog";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { RadioGroup } from "@/components/ui/radio-group";
 
 
 const alarmFormSchema = z.object({
@@ -55,26 +50,20 @@ const alarmFormSchema = z.object({
     message: "Minute must be between 00 and 59.",
   }),
   period: z.enum(["AM", "PM"], { required_error: "Please select AM or PM."}),
-  url: z.string().url({ message: "Please enter a valid Spotify URL." }).includes("spotify.com", { message: "URL must be from open.spotify.com" }),
 });
 
 type Alarm = {
   id: string;
   time: string; // Stored in 24-hour format
   displayTime: string; // Stored in 12-hour format with AM/PM
-  url: string;
 }
 
-export default function SpotifyAlarmClock() {
+export default function AlarmClockComponent() {
   const [alarms, setAlarms] = useState<Alarm[]>([]);
-  const [suggestion, setSuggestion] = useState<string | null>(null);
-  const [isSuggestionLoading, setSuggestionLoading] = useState(false);
-  const [isSuggestionDialogOpen, setSuggestionDialogOpen] = useState(false);
   const [ringingAlarm, setRingingAlarm] = useState<Alarm | null>(null);
   const [isAlarmRingingDialogOpen, setAlarmRingingDialogOpen] = useState(false);
   const { toast } = useToast();
   const serviceWorkerRef = useRef<ServiceWorkerRegistration | null>(null);
-  const audioRef = useRef<HTMLIFrameElement>(null);
 
   const form = useForm<z.infer<typeof alarmFormSchema>>({
     resolver: zodResolver(alarmFormSchema),
@@ -82,7 +71,6 @@ export default function SpotifyAlarmClock() {
       hour: "08",
       minute: "00",
       period: "AM",
-      url: "",
     },
   });
 
@@ -122,11 +110,6 @@ export default function SpotifyAlarmClock() {
     registerServiceWorker();
   }, [toast]);
   
-  useEffect(() => {
-    if (isAlarmRingingDialogOpen && audioRef.current) {
-        audioRef.current.focus();
-    }
-  }, [isAlarmRingingDialogOpen]);
 
   const sendToServiceWorker = (message: any) => {
     if (serviceWorkerRef.current && serviceWorkerRef.current.active) {
@@ -150,7 +133,6 @@ export default function SpotifyAlarmClock() {
       id: new Date().toISOString(),
       time: time24,
       displayTime: `${String(data.hour).padStart(2, '0')}:${minute} ${data.period}`,
-      url: data.url,
     };
     
     const newAlarms = [...alarms, newAlarm].sort((a,b) => a.time.localeCompare(b.time));
@@ -160,7 +142,7 @@ export default function SpotifyAlarmClock() {
       title: "Alarm Set!",
       description: `Your alarm for ${newAlarm.displayTime} is ready.`,
     });
-    form.reset({hour: "08", minute: "00", period: "AM", url: ""});
+    form.reset({hour: "08", minute: "00", period: "AM"});
   }
 
   const removeAlarm = (alarmId: string) => {
@@ -175,50 +157,10 @@ export default function SpotifyAlarmClock() {
     });
   }
   
-  const handleSuggestPlaylist = async () => {
-    setSuggestionLoading(true);
-    try {
-      const result = await suggestUpbeatPlaylist({ mood: "energizing" });
-      setSuggestion(result.playlistSuggestion);
-      setSuggestionDialogOpen(true);
-    } catch (error) {
-      toast({
-        variant: "destructive",
-        title: "AI Error",
-        description: "Could not get a playlist suggestion. Please try again.",
-      });
-    } finally {
-      setSuggestionLoading(false);
-    }
-  };
-
-  const copySuggestionToClipboard = () => {
-    if (suggestion) {
-      navigator.clipboard.writeText(suggestion);
-      toast({
-        title: "Copied!",
-        description: "Playlist URL copied to clipboard.",
-      });
-      form.setValue("url", suggestion);
-      setSuggestionDialogOpen(false);
-    }
-  };
-  
   const stopAlarm = () => {
     setRingingAlarm(null);
     setAlarmRingingDialogOpen(false);
   };
-  
-  const getSpotifyEmbedUrl = (url: string) => {
-    try {
-      const spotifyUrl = new URL(url);
-      const pathname = spotifyUrl.pathname.replace('/track/', '/embed/track/');
-      return `https://open.spotify.com${pathname}?utm_source=generator&theme=0&autoplay=1`;
-    } catch (e) {
-      return "";
-    }
-  };
-
 
   return (
     <>
@@ -231,7 +173,7 @@ export default function SpotifyAlarmClock() {
             </CardTitle>
           </div>
           <CardDescription>
-            Wake up to your favorite Spotify tunes.
+            Wake up on time.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -290,31 +232,10 @@ export default function SpotifyAlarmClock() {
                   />
               </div>
 
-              <FormField
-                control={form.control}
-                name="url"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Spotify Song/Playlist URL</FormLabel>
-                    <FormControl>
-                      <Input placeholder="https://open.spotify.com/track/..." {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
               <div className="flex flex-col sm:flex-row gap-2 pt-2">
                 <Button type="submit" className="w-full h-12">
                   <AlarmClock className="mr-2 h-4 w-4" />
                   Add Alarm
-                </Button>
-                <Button type="button" variant="outline" onClick={handleSuggestPlaylist} disabled={isSuggestionLoading} className="w-full h-12">
-                  {isSuggestionLoading ? (
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  ) : (
-                    <Sparkles className="mr-2 h-4 w-4" />
-                  )}
-                  Suggest a Playlist
                 </Button>
               </div>
             </form>
@@ -331,9 +252,6 @@ export default function SpotifyAlarmClock() {
                       <AlarmClock className="w-5 h-5 text-primary shrink-0" />
                       <div className="flex flex-col min-w-0">
                         <span className="font-mono font-bold text-lg">{alarm.displayTime}</span>
-                        <a href={alarm.url} target="_blank" rel="noopener noreferrer" className="text-xs text-muted-foreground truncate hover:underline">
-                          {alarm.url}
-                        </a>
                       </div>
                     </div>
                     <Button variant="ghost" size="icon" onClick={() => removeAlarm(alarm.id)}>
@@ -355,31 +273,6 @@ export default function SpotifyAlarmClock() {
         </CardContent>
       </Card>
       
-      <Dialog open={isSuggestionDialogOpen} onOpenChange={setSuggestionDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Upbeat Playlist Suggestion</DialogTitle>
-            <DialogDescription>
-              Here's an energizing playlist to help you wake up. Copy it and paste it in the URL field.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="p-4 bg-secondary rounded-md text-sm break-words my-4">
-            {suggestion}
-          </div>
-          <DialogFooter className="sm:justify-end gap-2">
-             <DialogClose asChild>
-                <Button type="button" variant="secondary">
-                  Close
-                </Button>
-            </DialogClose>
-            <Button onClick={copySuggestionToClipboard}>
-              <Copy className="mr-2 h-4 w-4" />
-              Copy and Use
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-      
       <Dialog open={isAlarmRingingDialogOpen} onOpenChange={setAlarmRingingDialogOpen}>
         <DialogContent onInteractOutside={(e) => e.preventDefault()}>
           <DialogHeader>
@@ -388,19 +281,9 @@ export default function SpotifyAlarmClock() {
               Time to wake up!
             </DialogDescription>
           </DialogHeader>
-          {ringingAlarm && (
-             <div className="my-4">
-              <iframe
-                ref={audioRef}
-                src={getSpotifyEmbedUrl(ringingAlarm.url)}
-                width="100%"
-                height="352"
-                allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-                loading="lazy"
-                className="rounded-xl"
-              ></iframe>
-            </div>
-          )}
+          <div className="my-4 text-6xl text-center">
+            ⏰
+          </div>
           <DialogFooter>
             <Button onClick={stopAlarm} className="w-full" size="lg">
               Stop Alarm
