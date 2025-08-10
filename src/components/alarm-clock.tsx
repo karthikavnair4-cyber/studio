@@ -188,7 +188,7 @@ export default function AlarmClockComponent() {
 
   return (
     <>
-       <audio ref={audioRef} src="https://ia800303.us.archive.org/8/items/heat-waves_20230406/Heat%20Waves.mp3" loop />
+       <audio ref={audioRef} src="https://ia902302.us.archive.org/14/items/Alarm-Clock-Sound-Effect-Ringtones/Alarm-Clock-Sound-Effect-Ringtones.mp3" loop />
       <Card className="w-full max-w-md shadow-2xl">
         <CardHeader className="text-center">
           <div className="flex justify-center items-center gap-2 mb-2">
