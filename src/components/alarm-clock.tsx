@@ -9,6 +9,7 @@ import {
   Music,
   Trash2,
   AlertTriangle,
+  Volume2,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -41,6 +42,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Slider } from "@/components/ui/slider";
 
 
 const alarmFormSchema = z.object({
@@ -51,12 +53,14 @@ const alarmFormSchema = z.object({
     message: "Minute must be between 00 and 59.",
   }),
   period: z.enum(["AM", "PM"], { required_error: "Please select AM or PM."}),
+  volume: z.array(z.number().min(0).max(1)).min(1).max(1),
 });
 
 type Alarm = {
   id: string;
   time: string; // Stored in 24-hour format
   displayTime: string; // Stored in 12-hour format with AM/PM
+  volume: number;
 }
 
 export default function AlarmClockComponent() {
@@ -78,6 +82,7 @@ export default function AlarmClockComponent() {
       hour: "08",
       minute: "00",
       period: "AM",
+      volume: [1],
     },
   });
 
@@ -118,8 +123,8 @@ export default function AlarmClockComponent() {
   }, [toast]);
   
   useEffect(() => {
-    if (isAlarmRingingDialogOpen && audioRef.current) {
-      audioRef.current.volume = 1;
+    if (isAlarmRingingDialogOpen && audioRef.current && ringingAlarm) {
+      audioRef.current.volume = ringingAlarm.volume;
       audioRef.current.play().catch(error => {
         console.error("Audio playback failed:", error);
       });
@@ -127,7 +132,7 @@ export default function AlarmClockComponent() {
       audioRef.current.pause();
       audioRef.current.currentTime = 0;
     }
-  }, [isAlarmRingingDialogOpen]);
+  }, [isAlarmRingingDialogOpen, ringingAlarm]);
 
   const sendToServiceWorker = (message: any) => {
     if (serviceWorkerRef.current && serviceWorkerRef.current.active) {
@@ -151,6 +156,7 @@ export default function AlarmClockComponent() {
       id: new Date().toISOString(),
       time: time24,
       displayTime: `${String(data.hour).padStart(2, '0')}:${minute} ${data.period}`,
+      volume: data.volume[0],
     };
     
     const newAlarms = [...alarms, newAlarm].sort((a,b) => a.time.localeCompare(b.time));
@@ -160,7 +166,7 @@ export default function AlarmClockComponent() {
       title: "Alarm Set!",
       description: `Your alarm for ${newAlarm.displayTime} is ready.`,
     });
-    form.reset({hour: "08", minute: "00", period: "AM"});
+    form.reset({hour: "08", minute: "00", period: "AM", volume: [1]});
   }
 
   const removeAlarm = (alarmId: string) => {
@@ -241,15 +247,15 @@ export default function AlarmClockComponent() {
                             >
                               <FormItem className="flex items-center space-x-2 space-y-0">
                                 <FormControl>
-                                  <RadioGroupItem value="AM" />
+                                  <RadioGroupItem value="AM" id="am" />
                                 </FormControl>
-                                <FormLabel className="font-normal">AM</FormLabel>
+                                <FormLabel className="font-normal" htmlFor="am">AM</FormLabel>
                               </FormItem>
                               <FormItem className="flex items-center space-x-2 space-y-0">
                                 <FormControl>
-                                  <RadioGroupItem value="PM" />
+                                  <RadioGroupItem value="PM" id="pm" />
                                 </FormControl>
-                                <FormLabel className="font-normal">PM</FormLabel>
+                                <FormLabel className="font-normal" htmlFor="pm">PM</FormLabel>
                               </FormItem>
                             </RadioGroup>
                           </FormControl>
@@ -258,6 +264,30 @@ export default function AlarmClockComponent() {
                       )}
                     />
                 </div>
+                
+                <FormField
+                  control={form.control}
+                  name="volume"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Volume</FormLabel>
+                       <FormControl>
+                          <div className="flex items-center gap-4">
+                            <Volume2 className="w-6 h-6" />
+                            <Slider
+                              defaultValue={[1]}
+                              max={1}
+                              step={0.1}
+                              onValueChange={field.onChange}
+                              value={field.value}
+                              className="flex-grow"
+                            />
+                          </div>
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
 
                 <div className="flex flex-col sm:flex-row gap-2 pt-2">
                   <Button type="submit" className="w-full h-12">
@@ -280,6 +310,7 @@ export default function AlarmClockComponent() {
                       <AlarmClock className="w-5 h-5 text-primary shrink-0" />
                       <div className="flex flex-col min-w-0">
                         <span className="font-mono font-bold text-lg">{alarm.displayTime}</span>
+                         <span className="text-xs text-muted-foreground">Volume: {Math.round(alarm.volume * 100)}%</span>
                       </div>
                     </div>
                     <Button variant="ghost" size="icon" onClick={() => removeAlarm(alarm.id)}>
@@ -322,3 +353,5 @@ export default function AlarmClockComponent() {
     </>
   );
 }
+
+    
