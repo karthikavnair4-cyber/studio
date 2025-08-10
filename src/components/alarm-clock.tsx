@@ -64,6 +64,7 @@ export default function AlarmClockComponent() {
   const [isAlarmRingingDialogOpen, setAlarmRingingDialogOpen] = useState(false);
   const { toast } = useToast();
   const serviceWorkerRef = useRef<ServiceWorkerRegistration | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
 
   const form = useForm<z.infer<typeof alarmFormSchema>>({
     resolver: zodResolver(alarmFormSchema),
@@ -110,6 +111,16 @@ export default function AlarmClockComponent() {
     registerServiceWorker();
   }, [toast]);
   
+  useEffect(() => {
+    if (isAlarmRingingDialogOpen && audioRef.current) {
+      audioRef.current.play().catch(error => {
+        console.error("Audio playback failed:", error);
+      });
+    } else if (!isAlarmRingingDialogOpen && audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current.currentTime = 0;
+    }
+  }, [isAlarmRingingDialogOpen]);
 
   const sendToServiceWorker = (message: any) => {
     if (serviceWorkerRef.current && serviceWorkerRef.current.active) {
@@ -164,6 +175,7 @@ export default function AlarmClockComponent() {
 
   return (
     <>
+       <audio ref={audioRef} src="https://ia800303.us.archive.org/8/items/heat-waves_20230406/Heat%20Waves.mp3" loop />
       <Card className="w-full max-w-md shadow-2xl">
         <CardHeader className="text-center">
           <div className="flex justify-center items-center gap-2 mb-2">
