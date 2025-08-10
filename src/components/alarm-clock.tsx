@@ -198,7 +198,7 @@ export default function AlarmClockComponent() {
             </CardTitle>
           </div>
           <CardDescription>
-            Wake up on time.
+            for heavy sleepers
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -353,5 +353,3 @@ export default function AlarmClockComponent() {
     </>
   );
 }
-
-    
