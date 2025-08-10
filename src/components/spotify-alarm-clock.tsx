@@ -124,8 +124,7 @@ export default function SpotifyAlarmClock() {
   
   useEffect(() => {
     if (isAlarmRingingDialogOpen && audioRef.current) {
-        // Attempt to play, this might be blocked by browser policies but it's worth a try.
-        audioRef.current.contentWindow?.postMessage({ command: 'play' }, '*');
+        audioRef.current.focus();
     }
   }, [isAlarmRingingDialogOpen]);
 
@@ -213,8 +212,8 @@ export default function SpotifyAlarmClock() {
   const getSpotifyEmbedUrl = (url: string) => {
     try {
       const spotifyUrl = new URL(url);
-      const pathname = spotifyUrl.pathname;
-      return `https://open.spotify.com/embed${pathname}?utm_source=generator&theme=0&autoplay=1`;
+      const pathname = spotifyUrl.pathname.replace('/track/', '/embed/track/');
+      return `https://open.spotify.com${pathname}?utm_source=generator&theme=0&autoplay=1`;
     } catch (e) {
       return "";
     }
