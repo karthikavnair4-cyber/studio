@@ -119,6 +119,7 @@ export default function AlarmClockComponent() {
   
   useEffect(() => {
     if (isAlarmRingingDialogOpen && audioRef.current) {
+      audioRef.current.volume = 1;
       audioRef.current.play().catch(error => {
         console.error("Audio playback failed:", error);
       });
