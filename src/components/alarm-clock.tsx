@@ -66,6 +66,11 @@ export default function AlarmClockComponent() {
   const { toast } = useToast();
   const serviceWorkerRef = useRef<ServiceWorkerRegistration | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const [isClient, setIsClient] = useState(false);
+
+  useEffect(() => {
+    setIsClient(true);
+  }, []);
 
   const form = useForm<z.infer<typeof alarmFormSchema>>({
     resolver: zodResolver(alarmFormSchema),
@@ -190,76 +195,78 @@ export default function AlarmClockComponent() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-              <div className="flex items-end gap-2">
-                 <FormField
-                    control={form.control}
-                    name="hour"
-                    render={({ field }) => (
-                      <FormItem className="flex-grow">
-                        <FormLabel>Hour</FormLabel>
-                        <FormControl>
-                          <Input placeholder="HH" {...field} className="text-center font-mono text-lg h-12" />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <span className="font-mono text-lg pb-3">:</span>
-                   <FormField
-                    control={form.control}
-                    name="minute"
-                    render={({ field }) => (
-                      <FormItem className="flex-grow">
-                        <FormLabel>Minute</FormLabel>
-                        <FormControl>
-                          <Input placeholder="MM" {...field} className="text-center font-mono text-lg h-12" />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
+          {isClient && (
+            <Form {...form}>
+              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+                <div className="flex items-end gap-2">
                   <FormField
-                    control={form.control}
-                    name="period"
-                    render={({ field }) => (
-                      <FormItem className="space-y-3">
-                        <FormLabel>AM/PM</FormLabel>
-                        <FormControl>
-                          <RadioGroup
-                            onValueChange={field.onChange}
-                            defaultValue={field.value}
-                            className="flex items-center space-x-2"
-                          >
-                            <FormItem className="flex items-center space-x-2 space-y-0">
-                              <FormControl>
-                                <RadioGroupItem value="AM" />
-                              </FormControl>
-                              <FormLabel className="font-normal">AM</FormLabel>
-                            </FormItem>
-                            <FormItem className="flex items-center space-x-2 space-y-0">
-                              <FormControl>
-                                <RadioGroupItem value="PM" />
-                              </FormControl>
-                              <FormLabel className="font-normal">PM</FormLabel>
-                            </FormItem>
-                          </RadioGroup>
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-              </div>
+                      control={form.control}
+                      name="hour"
+                      render={({ field }) => (
+                        <FormItem className="flex-grow">
+                          <FormLabel>Hour</FormLabel>
+                          <FormControl>
+                            <Input placeholder="HH" {...field} className="text-center font-mono text-lg h-12" />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <span className="font-mono text-lg pb-3">:</span>
+                    <FormField
+                      control={form.control}
+                      name="minute"
+                      render={({ field }) => (
+                        <FormItem className="flex-grow">
+                          <FormLabel>Minute</FormLabel>
+                          <FormControl>
+                            <Input placeholder="MM" {...field} className="text-center font-mono text-lg h-12" />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
+                      name="period"
+                      render={({ field }) => (
+                        <FormItem className="space-y-3">
+                          <FormLabel>AM/PM</FormLabel>
+                          <FormControl>
+                            <RadioGroup
+                              onValueChange={field.onChange}
+                              defaultValue={field.value}
+                              className="flex items-center space-x-2"
+                            >
+                              <FormItem className="flex items-center space-x-2 space-y-0">
+                                <FormControl>
+                                  <RadioGroupItem value="AM" />
+                                </FormControl>
+                                <FormLabel className="font-normal">AM</FormLabel>
+                              </FormItem>
+                              <FormItem className="flex items-center space-x-2 space-y-0">
+                                <FormControl>
+                                  <RadioGroupItem value="PM" />
+                                </FormControl>
+                                <FormLabel className="font-normal">PM</FormLabel>
+                              </FormItem>
+                            </RadioGroup>
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                </div>
 
-              <div className="flex flex-col sm:flex-row gap-2 pt-2">
-                <Button type="submit" className="w-full h-12">
-                  <AlarmClock className="mr-2 h-4 w-4" />
-                  Add Alarm
-                </Button>
-              </div>
-            </form>
-          </Form>
+                <div className="flex flex-col sm:flex-row gap-2 pt-2">
+                  <Button type="submit" className="w-full h-12">
+                    <AlarmClock className="mr-2 h-4 w-4" />
+                    Add Alarm
+                  </Button>
+                </div>
+              </form>
+            </Form>
+          )}
 
           {alarms.length > 0 && (
             <div className="mt-8">
